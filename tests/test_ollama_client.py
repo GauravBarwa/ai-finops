@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
 
 import app.llm.ollama_client as ollama_module
@@ -16,6 +17,13 @@ class FakeResponse:
     def __init__(self, payload: dict, error: bool = False) -> None:
         self._payload = payload
         self._error = error
+
+    @property
+    def is_error(self) -> bool:
+        return self._error
+
+    status_code = 500
+    reason_phrase = "Internal Server Error"
 
     def raise_for_status(self) -> None:
         if self._error:
@@ -73,6 +81,50 @@ async def test_ollama_adapter_returns_failure_telemetry(monkeypatch):
 
     assert response.success is False
     assert response.error
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status,payload,expected",
+    [
+        (402, {"error": "Add usage credits at https://ollama.com/plans"}, "Add usage credits"),
+        (404, {"error": "model missing; pull it first"}, "pull it first"),
+        (502, None, "Bad Gateway"),
+    ],
+)
+async def test_ollama_http_error_retains_provider_recovery_detail(
+    monkeypatch, status, payload, expected
+):
+    response = httpx.Response(
+        status,
+        json=payload,
+        request=httpx.Request("POST", "http://ollama.test/api/chat"),
+    )
+    fake_client = FakeAsyncClient(response)
+    monkeypatch.setattr(ollama_module.httpx, "AsyncClient", lambda **kwargs: fake_client)
+    result = await OllamaClient().generate("Hello", "ollama/model")
+    assert not result.success
+    assert f"Ollama HTTP {status}" in result.error
+    assert expected in result.error
+
+
+@pytest.mark.asyncio
+async def test_ollama_error_redacts_configured_credentials(monkeypatch):
+    from app.core.config import Settings
+
+    settings = Settings(_env_file=None, groq_api_key="fake-secret-token")
+    monkeypatch.setattr("app.llm.litellm_client.get_settings", lambda: settings)
+    response = httpx.Response(
+        500,
+        json={"error": "upstream rejected fake-secret-token"},
+        request=httpx.Request("POST", "http://ollama.test/api/chat"),
+    )
+    fake_client = FakeAsyncClient(response)
+    monkeypatch.setattr(ollama_module.httpx, "AsyncClient", lambda **kwargs: fake_client)
+    result = await OllamaClient().generate("Hello", "ollama/model")
+    assert not result.success
+    assert "fake-secret-token" not in result.error
+    assert "[REDACTED]" in result.error
 
 
 @pytest.mark.asyncio

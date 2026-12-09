@@ -72,6 +72,26 @@ manual check for the presentation environment.
 
 ## Regression coverage
 
+The reopening check on 9 December 2026 passed **177 tests**, **84 Gradio HTTP
+workflows**, and **23 prompt-routing workflows**, including live generation for
+all four task types. Dependency consistency, lint, API startup/metadata, saved-profile
+loading, preset selection, and browser interaction across all three tabs passed.
+The saved experiment still supplies 24 model/task profiles and reproduces the
+prepared historical/prompt-aware selection differences.
+
+Live checks succeeded for both Gemini entries, both Groq entries, and local Llama 3.2.
+Gemini 3.6 Flash timed out on its first request and succeeded on retry. The configured
+Ollama Cloud model returned HTTP 402 with a request to add usage credits. Its adapter
+now retains the provider's recovery detail instead of returning only a generic HTTP
+status. HTTP failures also pass through credential redaction. Account credit recovery
+requires the account owner, and historical profiles continue to describe the saved
+experiment's measured availability.
+
+The live provider report and live routing proof are saved locally as
+`data/results/reopen_provider_check_20261209.json` and
+`data/results/reopen_live_routing_20261209.json`. Current inference checks use existing
+profiles and do not publish their smoke-test outcomes as new benchmark profiles.
+
 The preset expansion recorded **173 passing tests** and **84 Gradio HTTP workflow
 checks**. The checks load all 11 comparison presets and all 22 routing presets,
 validate every populated setting, clear earlier outputs, and submit every routing

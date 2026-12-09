@@ -213,6 +213,11 @@ registry entry records configuration. Live provider access is checked separately
 429 indicates quota/rate limiting and 503 indicates provider overload. Execution can
 attempt the second-ranked eligible candidate after a primary failure.
 
+Ollama Cloud HTTP 402 can indicate that the account requires usage credits. The
+adapter displays Ollama's error detail so the account owner can check the account's
+plan or credits. Local Ollama models can still run through the same service. Select
+the intended models explicitly in Comparison when testing available providers.
+
 ### Profiles disappear after evaluation
 
 Ensure the relevant measurements were published as ordinary `benchmark_*.jsonl` files

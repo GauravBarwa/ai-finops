@@ -15,6 +15,7 @@ import httpx
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.llm.interface import LLMClient, LLMResponse
+from app.llm.litellm_client import safe_error
 
 logger = get_logger("ollama_client")
 
@@ -61,6 +62,12 @@ class OllamaClient(LLMClient):
         try:
             async with httpx.AsyncClient(timeout=request_timeout) as client:
                 response = await client.post(f"{self._base_url}/api/chat", json=payload)
+                if response.is_error:
+                    try:
+                        detail = response.json().get("error") or response.reason_phrase
+                    except (ValueError, AttributeError):
+                        detail = response.reason_phrase
+                    raise RuntimeError(f"Ollama HTTP {response.status_code}: {detail}")
                 response.raise_for_status()
                 data = response.json()
 
@@ -106,7 +113,7 @@ class OllamaClient(LLMClient):
 
         except Exception as exc:
             elapsed_ms = (time.perf_counter() - started) * 1000
-            error_msg = f"{type(exc).__name__}: {exc}"
+            error_msg = safe_error(exc)
             logger.warning(
                 "FAIL model=%s error=%s latency=%.0fms",
                 model_name,
